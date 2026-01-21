@@ -1,0 +1,95 @@
+spring:
+  servlet:
+    multipart:
+      max-file-size: 15MB
+      max-request-size: 50MB
+      enabled: true
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    virtual-host: "/"
+  application:
+    name: mall-service
+  security:
+    oauth2:
+      resource-server:
+        jwt:
+          issuer-uri: http://localhost:8001
+  config:
+    #    Imports configuration data from a config server when available
+    import: "optional:configserver:"
+  cloud:
+    config:
+      uri: ${CONFIG_SERVER_URL:http://localhost:6969}
+      #      1
+      request-connect-timeout: 5000
+      #      2
+      request-read-timeout: 5000
+      #      3
+      fail-fast: true
+      retry:
+        #        4
+        max-attempts: 10
+        #        5
+        initial-interval: 1000
+        #        6
+        max-interval: 2000
+        #        7
+        multiplier: 1.1
+      username: admin
+      password: 123456
+        #1 Timeout on waiting to connect to the config server (ms)
+        #2 Timeout on waiting to read configuration data from the config server (ms)
+        #3 Makes a failure to connect to the config server fatal
+        #4 Maximum number of attempts
+        #5 Initial retry interval for backoff (ms)
+        #6 Maximum retry interval for backoff (ms)
+      #7 Multiplier to compute the next interval
+
+
+server:
+  port: 8002
+  forward-headers-strategy: framework
+
+#Feign Client Configuration
+feign:
+  client:
+    config:
+      default:
+        connectTimeout: 5000
+        readTimeout: 5000
+        loggerLevel: full
+  circuitbreaker:
+    enabled: true
+
+queue:
+  exchange: order.events.exchange
+    # GỬI: ORDER_PLACED event
+  order-placed:
+    routing-key: order.placed
+
+    # GỬI: ORDER_CONFIRMED event
+  order-confirmed:
+    routing-key: order.confirmed
+
+    # NHẬN: SHIPMENT_CREATED event (từ shipment-service)
+  shipment-created:
+    queue: order.shipment.created.queue
+    routing-key: shipment.created
+
+    # NHẬN: SHIPMENT_DELIVERED event (từ shipment-service)
+  delivery:
+    queue: order.delivery.queue
+    routing-key: shipment.delivered
+
+#Management Endpoints (cho Actuator)
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always

@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: config-server
+  profiles:
+    include: native
+  cloud:
+    config:
+      server:
+        native:
+          searchLocations: ${CONFIG_SEARCH_LOCATIONS:file:///E:/Microservice/vti-vmall(test)/config-server/configs}
+
+server:
+  port: 6969

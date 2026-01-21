@@ -1,0 +1,68 @@
+spring:
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+  application:
+    name: shipment-service
+  security:
+    oauth2:
+      resource-server:
+        jwt:
+          issuer-uri: http://localhost:8001
+  config:
+    #    Imports configuration data from a config server when available
+    import: "optional:configserver:"
+  cloud:
+    config:
+      uri: ${CONFIG_SERVER_URL:http://localhost:6969}
+      #      1
+      request-connect-timeout: 5000
+      #      2
+      request-read-timeout: 5000
+      #      3
+      fail-fast: true
+      retry:
+        #        4
+        max-attempts: 10
+        #        5
+        initial-interval: 1000
+        #        6
+        max-interval: 2000
+        #        7
+        multiplier: 1.1
+      username: admin
+      password: 123456
+        #1 Timeout on waiting to connect to the config server (ms)
+        #2 Timeout on waiting to read configuration data from the config server (ms)
+        #3 Makes a failure to connect to the config server fatal
+      #4 Maximum number of attempts
+      #5 Initial retry interval for backoff (ms)
+      #6 Maximum retry interval for backoff (ms)
+      #7 Multiplier to compute the next interval
+
+server:
+  port: 8004
+  forward-headers-strategy: framework
+
+queue:
+  # Exchange chung
+  exchange: order.events.exchange
+
+  # NHẬN: ORDER_CONFIRMED event (từ mall-service)
+  shipment:
+    queue: shipment.order.confirmed.queue
+    routing-key: order.confirmed
+
+  # GỬI: SHIPMENT_CREATED event
+  shipment-created:
+    routing-key: shipment.created
+
+  # GỬI: SHIPMENT_DELIVERED event
+  delivery:
+    routing-key: shipment.delivered
+
+  # GỬI: COD_COLLECTED event (nếu cần)
+  cod:
+    routing-key: cod.collected
