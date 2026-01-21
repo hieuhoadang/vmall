@@ -1,0 +1,126 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: false
+          lower-case-service-id: true
+      # Thêm default filters cho tất cả routes
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin
+      routes:
+        # Route OAuth2 - ưu tiên cao nhất
+        - id: oauth2-server
+          uri: lb://user-manager
+          predicates:
+            - Path=/oauth2/**
+          filters:
+            - RewritePath=/oauth2/(?<segment>.*), /oauth2/${segment}
+            - AddRequestHeader=X-Forwarded-Host, localhost:8888
+            - AddRequestHeader=X-Forwarded-Proto, http
+            - AddRequestHeader=X-Forwarded-Port, 8888
+        # route cho login ( custom )
+        - id: login-resources
+          uri: lb://user-manager
+          predicates:
+            - Path=/login/**, /do-login
+          filters:
+            - AddRequestHeader=X-Forwarded-Host, localhost:8888
+            - AddRequestHeader=X-Forwarded-Proto, http
+            - AddRequestHeader=X-Forwarded-Port, 8888
+
+        # Route login
+        - id: login-page
+          uri: lb://user-manager
+          predicates:
+            - Path=/login
+          filters:
+            - AddRequestHeader=X-Forwarded-Host, localhost:8888
+            - AddRequestHeader=X-Forwarded-Proto, http
+            - AddRequestHeader=X-Forwarded-Port, 8888
+
+        # Route logout
+        - id: logout-page
+          uri: lb://user-manager
+          predicates:
+            - Path=/logout
+          filters:
+            - AddRequestHeader=X-Forwarded-Host, localhost:8888
+            - AddRequestHeader=X-Forwarded-Proto, http
+            - AddRequestHeader=X-Forwarded-Port, 8888
+
+        # Route error
+        - id: error-page
+          uri: lb://user-manager
+          predicates:
+            - Path=/error
+          filters:
+            - AddRequestHeader=X-Forwarded-Host, localhost:8888
+            - AddRequestHeader=X-Forwarded-Proto, http
+            - AddRequestHeader=X-Forwarded-Port, 8888
+
+        - id: user-manager
+          uri: lb://user-manager
+          predicates:
+            - Path=/user-manager/**
+          filters:
+            - StripPrefix=1
+            - AddRequestHeader=X-Forwarded-Prefix, /user-manager
+            - AddRequestHeader=X-Forwarded-Host, localhost:8888
+            - AddRequestHeader=X-Forwarded-Proto, http
+            - AddRequestHeader=X-Forwarded-Port, 8888
+
+        - id: mall-service
+          uri: lb://mall-service
+          predicates:
+            - Path=/mall-service/**
+          filters:
+            - StripPrefix=1
+            - AddRequestHeader=X-Forwarded-Prefix, /mall-service
+            - AddRequestHeader=X-Forwarded-Host, localhost:8888
+            - AddRequestHeader=X-Forwarded-Proto, http
+            - AddRequestHeader=X-Forwarded-Port, 8888
+
+        - id: notification-service
+          uri: lb://notification-service
+          predicates:
+            - Path=/notification-service/**
+          filters:
+            - RewritePath=/notification-service/(?<segment>.*), /${segment}
+            - AddRequestHeader=X-Forwarded-Prefix, /notification-service
+            - AddRequestHeader=X-Forwarded-Host, localhost:8888
+            - AddRequestHeader=X-Forwarded-Proto, http
+            - AddRequestHeader=X-Forwarded-Port, 8888
+
+        - id: shipment-service
+          uri: lb://shipment-service
+          predicates:
+            - Path=/shipment-service/**
+          filters:
+            - StripPrefix=1
+            - AddRequestHeader=X-Forwarded-Prefix, /shipment-service
+            - AddRequestHeader=X-Forwarded-Host, localhost:8888
+            - AddRequestHeader=X-Forwarded-Proto, http
+            - AddRequestHeader=X-Forwarded-Port, 8888
+
+      # Thêm httpclient configuration
+      httpclient:
+        connect-timeout: 10000
+        response-timeout: 30s
+
+eureka:
+  instance:
+    prefer-ip-address: true
+    # Thêm instance-id để Eureka nhận diện đúng
+    instance-id: ${spring.application.name}:${spring.application.instance_id:${random.value}}
+  client:
+    register-with-eureka: true
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+    fetch-registry: true
+    registry-fetch-interval-seconds: 5

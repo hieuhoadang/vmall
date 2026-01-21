@@ -1,0 +1,49 @@
+package org.vti.dtn2504.common.api.response;
+
+public enum ErrorCode {
+    // General
+    BAD_REQUEST("BAD_REQUEST"),
+    UNAUTHORIZED("UNAUTHORIZED"),
+    FORBIDDEN("FORBIDDEN"),
+    NOT_FOUND("NOT_FOUND"),
+    CONFLICT("CONFLICT"),
+    INTERNAL_SERVER_ERROR("INTERNAL_SERVER_ERROR"),
+
+    // Validation
+    VALIDATION_ERROR("VALIDATION_ERROR"),
+
+    // Auth
+    INVALID_CREDENTIALS("INVALID_CREDENTIALS"),
+    ACCOUNT_DISABLED("ACCOUNT_DISABLED"),
+    TOKEN_EXPIRED("TOKEN_EXPIRED"),
+    TOKEN_INVALID("TOKEN_INVALID"),
+    USER_EXISTS("USER_EXISTS"),
+    USER_NOT_FOUND("USER_NOT_FOUND"),
+
+    // Business - Mall
+    INSUFFICIENT_STOCK("INSUFFICIENT_STOCK"),
+    ORDER_NOT_FOUND("ORDER_NOT_FOUND"),
+
+    // Business - Shipment
+    SHIPMENT_NOT_FOUND("SHIPMENT_NOT_FOUND"),
+    SHIPPER_NOT_FOUND("SHIPPER_NOT_FOUND"),
+    SHIPPER_INACTIVE("SHIPPER_INACTIVE"),
+    SHIPMENT_ERROR("SHIPMENT_ERROR"),
+    INVALID_STATUS("INVALID_STATUS"),
+    PHONE_EXISTS("PHONE_EXISTS"),
+
+    // Business - Notification
+    NOTIFICATION_NOT_FOUND("NOTIFICATION_NOT_FOUND"),
+    NOTIFICATION_SEND_FAILED("NOTIFICATION_SEND_FAILED"),
+    INVALID_CHANNEL("INVALID_CHANNEL");
+
+    private final String code;
+
+    ErrorCode(String code) {
+        this.code = code;
+    }
+
+    public String getCode() {
+        return code;
+    }
+}

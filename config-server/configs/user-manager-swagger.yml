@@ -1,0 +1,15 @@
+api-docs:
+  oauth2:
+    authorization-url: /oauth2/authorize
+    token-url: /oauth2/token
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs #path mặc định của OpenAPI
+  swagger-ui:
+    path: /swagger-ui.html
+    url: /v3/api-docs # Trỏ tới OpenAPI JSON
+    oauth:
+      client-id: oidc-client
+      client-secret: secret
+      use-basic-authentication-with-access-code-grant: true

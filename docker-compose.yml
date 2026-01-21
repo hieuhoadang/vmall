@@ -1,0 +1,240 @@
+version: '3.8'
+
+services:
+  # ==================== INFRASTRUCTURE ====================
+
+  mysql:
+    image: mysql:8.0
+    container_name: vmall-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: user-manager
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./vmall.sql:/docker-entrypoint-initdb.d/vmall.sql:ro
+    networks:
+      - vmall-network
+    command: --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 20s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: vmall-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks:
+      - vmall-network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # ==================== CONFIG & DISCOVERY ====================
+
+  config-server:
+    build:
+      context: ./config-server
+      dockerfile: Dockerfile
+    container_name: config-server
+    ports:
+      - "6969:6969"
+    environment:
+      SPRING_PROFILES_ACTIVE: native
+      CONFIG_SEARCH_LOCATIONS: file:/app/configs
+    networks:
+      - vmall-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:6969/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  discovery-service:
+    build:
+      context: ./discovery-service
+      dockerfile: Dockerfile
+    container_name: discovery-service
+    ports:
+      - "8761:8761"
+    environment:
+      SPRING_APPLICATION_NAME: discovery-service
+      SPRING_CLOUD_CONFIG_URI: http://config-server:6969
+    depends_on:
+      config-server:
+        condition: service_healthy
+    networks:
+      - vmall-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8761/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    container_name: api-gateway
+    ports:
+      - "8888:8888"
+    environment:
+      SPRING_APPLICATION_NAME: api-gateway
+      SPRING_CLOUD_CONFIG_URI: http://config-server:6969
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+    depends_on:
+      discovery-service:
+        condition: service_healthy
+    networks:
+      - vmall-network
+
+  # ==================== MICROSERVICES ====================
+
+  user-manager:
+    build:
+      context: .
+      dockerfile: user-manager/Dockerfile
+    container_name: user-manager
+    ports:
+      - "8001:8001"
+    environment:
+      SPRING_APPLICATION_NAME: user-manager
+      SPRING_PROFILES_ACTIVE: docker,swagger
+      SPRING_CLOUD_CONFIG_URI: http://config-server:6969
+
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/user-manager?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+    networks:
+      - vmall-network
+    restart: on-failure
+
+  mall-service:
+    build:
+      context: .
+      dockerfile: mall-service/Dockerfile
+    container_name: mall-service
+    ports:
+      - "8002:8002"
+    environment:
+      SPRING_APPLICATION_NAME: mall-service
+      SPRING_PROFILES_ACTIVE: docker,swagger
+      SPRING_CLOUD_CONFIG_URI: http://config-server:6969
+
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/mall_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+    networks:
+      - vmall-network
+    restart: on-failure
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: notification-service/Dockerfile
+    container_name: notification-service
+    ports:
+      - "8003:8003"
+    environment:
+      SPRING_APPLICATION_NAME: notification-service
+      SPRING_PROFILES_ACTIVE: docker,swagger
+      SPRING_CLOUD_CONFIG_URI: http://config-server:6969
+
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/notification_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+    networks:
+      - vmall-network
+    restart: on-failure
+
+  shipment-service:
+    build:
+      context: .
+      dockerfile: shipment-service/Dockerfile
+    container_name: shipment-service
+    ports:
+      - "8004:8004"
+    environment:
+      SPRING_APPLICATION_NAME: shipment-service
+      SPRING_PROFILES_ACTIVE: docker,swagger
+      SPRING_CLOUD_CONFIG_URI: http://config-server:6969
+
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/shipment_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+    networks:
+      - vmall-network
+    restart: on-failure
+
+# ==================== NETWORKS ====================
+networks:
+  vmall-network:
+    driver: bridge
+
+# ==================== VOLUMES ====================
+volumes:
+  mysql-data:
+  rabbitmq-data:
